@@ -62,6 +62,17 @@
   ],
   "redirects": [
     {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "portfolio.wirral.ai"
+        }
+      ],
+      "destination": "https://www.wirral.ai/work",
+      "permanent": false
+    },
+    {
       "source": "/index.html",
       "destination": "/",
       "permanent": true
