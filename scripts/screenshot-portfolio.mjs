@@ -33,12 +33,29 @@ for (const site of sites) {
     }
     // Let entrance animations and lazy images settle, then hide common cookie banners.
     await page.waitForTimeout(2500);
+    // Decline cookie banners that inline styles can't hide (e.g. Shopify's), then close any popup.
+    await page.getByRole('button', { name: /^decline$/i }).first().click({ timeout: 2_000 }).catch(() => {});
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.locator('[aria-label*="close" i]:visible').first().click({ timeout: 1_500 }).catch(() => {});
+    await page.waitForTimeout(3000);
+    // Hide any popup still covering the middle of the page (spin-to-win, newsletter, etc.):
+    // a fixed-position element (or one inside a fixed parent) at the viewport centre.
+    await page.evaluate(() => {
+      for (const [x, y] of [[0.5, 0.5], [0.5, 0.35], [0.5, 0.65]]) {
+        let el = document.elementFromPoint(innerWidth * x, innerHeight * y);
+        let top = null;
+        for (let n = el; n && n !== document.body; n = n.parentElement) {
+          if (getComputedStyle(n).position === 'fixed') top = n;
+        }
+        if (top && top.getBoundingClientRect().height > 120) top.style.setProperty('display', 'none', 'important');
+      }
+    }).catch(() => {});
     await page.addStyleTag({
       content: `[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[class*="consent" i],[aria-label*="cookie" i]{display:none!important}`,
-    });
+    }).catch(() => {});
     // Never publish a capture of a placeholder: unpublished builder pages, parked domains, etc.
     const text = (await page.evaluate(() => document.body?.innerText || '')).slice(0, 4000);
-    if (/website unpublished|not yet been published|coming soon|domain (is )?(for sale|parked)|this domain has been registered/i.test(text)) {
+    if (/website unpublished|not yet been published|domain (is )?(for sale|parked)|this domain has been registered/i.test(text) || (text.length < 800 && /coming soon/i.test(text))) {
       throw new Error('site shows a placeholder page, not a live website');
     }
     await page.evaluate(() => window.scrollTo(0, 0));
